@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tic‑Toc de Saúl ⏱️</title>
+<meta name="claude:search" content="Temporizador digital colorido y divertido para rutinas: hace tic-toc cada segundo y lo acelera en los últimos 10 segundos. Se programan tareas con emoji y distintos tiempos, se guardan rutinas y se pasa de una a otra automáticamente. Tiene anillo de progreso, mascota que se balancea, cuenta atrás gigante y confeti al terminar. También conocido como cronómetro de rutinas o timer visual para niños.">
 <style>
   :root{
     --bg:#5b3df5; --bg2:#8a5cff; --ink:#1d1147; --card:#fff;
@@ -111,11 +112,16 @@
   .toast.show{transform:translate(-50%,0);opacity:1}
   .shake{animation:shake .4s}
   @keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+  .modal{position:fixed;inset:0;background:rgba(29,17,71,.55);display:none;align-items:center;justify-content:center;z-index:80;padding:20px}
+  .modal.on{display:flex}
+  .modal .box{background:#fff;border-radius:28px;padding:22px;max-width:420px;width:100%;display:grid;gap:14px;box-shadow:0 10px 0 rgba(0,0,0,.25);font-weight:800;font-size:19px}
+  .modal .btns{display:flex;gap:10px;justify-content:flex-end}
 </style>
 </head>
 <body>
 <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
 <canvas id="fx"></canvas>
+<div class="modal" id="modal"><div class="box"><div id="mMsg"></div><input type="text" id="mIn"><div class="btns"><button class="ghost" id="mNo">Cancelar</button><button class="go" style="font-size:19px;padding:10px 22px" id="mOk">OK</button></div></div></div>
 <div class="toast" id="toast"></div>
 
 <main class="app">
@@ -175,13 +181,21 @@ const DEFAULTS={
   "📚 Deberes":[{e:"📚",n:"Leer",s:600},{e:"🎨",n:"Dibujar",s:300},{e:"🧹",n:"Recoger",s:120}],
   "🌙 Noche":[{e:"🚿",n:"Ducha",s:300},{e:"🪥",n:"Dientes",s:120},{e:"📚",n:"Cuento",s:300},{e:"🛏️",n:"¡A dormir!",s:60}]
 };
-let store=JSON.parse(localStorage.getItem("saul-rutinas")||"null")||DEFAULTS;
-let current=localStorage.getItem("saul-actual")||Object.keys(store)[0];
+function ls(k){try{return localStorage.getItem(k)}catch(e){return null}}
+let store=JSON.parse(ls("saul-rutinas")||"null")||DEFAULTS;
+let current=ls("saul-actual")||Object.keys(store)[0];
 if(!store[current]) current=Object.keys(store)[0];
 let tasks=JSON.parse(JSON.stringify(store[current]));
 let pickedEmoji=EMOJIS[0];
 const $=id=>document.getElementById(id);
-const persist=()=>{localStorage.setItem("saul-rutinas",JSON.stringify(store));localStorage.setItem("saul-actual",current)};
+function ask(msg,def,cb){ // sustituye a prompt()/confirm() (bloqueados en el visor)
+  $("mMsg").textContent=msg;const i=$("mIn");i.style.display=def===null?"none":"";i.value=def||"";
+  $("modal").classList.add("on");if(def!==null)setTimeout(()=>{i.focus();i.select()},50);
+  const close=v=>{$("modal").classList.remove("on");if(v!==undefined)cb(v)};
+  $("mOk").onclick=()=>close(def===null?true:i.value);$("mNo").onclick=()=>close();
+  i.onkeydown=e=>{if(e.key==="Enter")$("mOk").click();if(e.key==="Escape")$("mNo").click()};
+}
+const persist=()=>{try{localStorage.setItem("saul-rutinas",JSON.stringify(store));localStorage.setItem("saul-actual",current)}catch(e){}};
 const fmt=s=>{s=Math.max(0,Math.ceil(s));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")};
 
 /* ============ AUDIO ============ */
@@ -332,8 +346,8 @@ function renderRoutines(){
   });
   if(Object.keys(store).length>1){
     const d=document.createElement("button");d.className="chip";d.textContent="🗑️";d.title="Borrar esta rutina";
-    d.onclick=()=>{if(!confirm(`¿Borrar la rutina "${current}"?`))return;delete store[current];current=Object.keys(store)[0];
-      tasks=JSON.parse(JSON.stringify(store[current]));persist();goTo(0);renderRoutines()};
+    d.onclick=()=>ask(`¿Borrar la rutina "${current}"?`,null,()=>{delete store[current];current=Object.keys(store)[0];
+      tasks=JSON.parse(JSON.stringify(store[current]));persist();goTo(0);renderRoutines()});
     el.appendChild(d);
   }
 }
@@ -348,9 +362,9 @@ function renderTasks(){
     li.querySelector(".nm").textContent=t.n;
     li.querySelector(".emo").onclick=()=>goTo(i);
     li.querySelector(".dur").onclick=()=>{ // editar tiempo rápido
-      const v=prompt("Tiempo en minutos (ej. 2.5 = 2 min 30 s):",(t.s/60).toString());
-      if(v===null)return;const n=parseFloat(v.replace(",","."));if(!(n>0))return;
-      t.s=Math.round(n*60);sync();if(i===S.idx&&!S.running)loadTask(i);else renderTasks()};
+      ask("Tiempo en minutos (ej. 2.5 = 2 min 30 s):",(t.s/60).toString(),v=>{
+        const n=parseFloat(String(v).replace(",","."));if(!(n>0))return;
+        t.s=Math.round(n*60);sync();if(i===S.idx&&!S.running)loadTask(i);else renderTasks()})};
     li.querySelector('[data-a=up]').onclick=()=>move(i,-1);
     li.querySelector('[data-a=dn]').onclick=()=>move(i,1);
     li.querySelector('[data-a=rm]').onclick=()=>{tasks.splice(i,1);sync();if(S.idx>=tasks.length)S.idx=Math.max(0,tasks.length-1);goTo(S.idx)};
@@ -378,8 +392,8 @@ function addTask(){
 $("addBtn").onclick=addTask;
 $("newName").addEventListener("keydown",e=>{if(e.key==="Enter")addTask()});
 $("saveR").onclick=()=>{
-  const n=prompt("Nombre de la rutina nueva (con un emoji queda genial):","⭐ Mi rutina");
-  if(!n)return;store[n]=JSON.parse(JSON.stringify(tasks));current=n;persist();renderRoutines();toast("¡Rutina guardada! 💾");
+  ask("Nombre de la rutina nueva (con un emoji queda genial):","⭐ Mi rutina",n=>{
+    n=n.trim();if(!n)return;store[n]=JSON.parse(JSON.stringify(tasks));current=n;persist();renderRoutines();toast("¡Rutina guardada! 💾")});
 };
 
 /* ============ ARRANQUE ============ */

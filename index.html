@@ -132,11 +132,22 @@
   .pgrid button.auto{grid-column:1/-1;font-size:18px}
   .prz{background:#fff3c4;color:var(--ink);box-shadow:0 3px 0 rgba(0,0,0,.18);padding:4px 8px;border-radius:14px;font-size:22px;line-height:1.1}
   .task{grid-template-columns:auto 1fr auto auto auto !important}
+  #lockbar{position:fixed;top:10px;right:10px;z-index:90;display:flex;gap:8px}
+  #lockbar button{padding:8px 14px;font-size:16px;background:#fff;color:var(--ink)}
+  #lockbar button.on{background:var(--ok);color:#073}
+  #lockbar button.off{background:var(--accent)}
+  #gate .box{text-align:center}
+  #gate .btns{justify-content:center;flex-wrap:wrap}
+  #gate input{text-align:center;font-size:28px;letter-spacing:8px}
+  #gMsg .err{color:var(--bad);font-size:16px;margin-top:6px}
+  #gMsg .sub{font-weight:700;font-size:16px;color:#6a5fa8;margin-top:6px}
 </style>
 </head>
 <body>
 <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
 <canvas id="fx"></canvas>
+<div id="lockbar"><button id="keyBtn" class="ghost" style="display:none" title="Cambiar PIN">🔑 PIN</button><button id="noLockBtn" class="ghost" style="display:none" title="Quitar bloqueo">🚫 Quitar</button><button id="lockBtn" class="off">🔓 Activar bloqueo</button></div>
+<div class="modal" id="gate" style="z-index:100"><div class="box"><div id="gMsg"></div><input type="password" id="gIn" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="····"><div class="btns" id="gBtns"></div></div></div>
 <div class="modal" id="modal"><div class="box"><div id="mMsg"></div><input type="text" id="mIn"><div class="btns"><button class="ghost" id="mNo">Cancelar</button><button class="go" style="font-size:19px;padding:10px 22px" id="mOk">OK</button></div></div></div>
 <div class="toast" id="toast"></div>
 <div class="modal" id="pick"><div class="box"><div>🎁 ¿Qué premio se lleva?</div>
@@ -457,6 +468,84 @@ $("saveR").onclick=()=>{
   ask("Nombre de la rutina nueva (con un emoji queda genial):","⭐ Mi rutina",n=>{
     n=n.trim();if(!n)return;store[n]=JSON.parse(JSON.stringify(tasks));current=n;persist();renderRoutines();toast("¡Rutina guardada! 💾")});
 };
+
+/* ============ BLOQUEO PARA PAPÁS ============ */
+let pinHash=ls("saul-pin")||null,unlocked=false,relockT=0,fails=0,lockedUntil=0;
+const isLocked=()=>!!pinHash&&!unlocked;
+async function hashPin(p){
+  try{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("saul:"+p));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+  catch(e){let h=5381;for(const c of "saul:"+p)h=((h<<5)+h+c.charCodeAt(0))|0;return "d"+h}
+}
+function gView(msg,o={}){
+  $("gMsg").innerHTML=msg;const i=$("gIn");i.style.display=o.input?"":"none";i.value="";
+  const bx=$("gBtns");bx.innerHTML="";
+  (o.buttons||[]).forEach(b=>{const el=document.createElement("button");el.className=b.cls||"";el.innerHTML=b.t;el.onclick=b.fn;bx.appendChild(el)});
+  $("gate").classList.add("on");if(o.input)setTimeout(()=>i.focus(),60);
+  i.onkeydown=e=>{if(e.key==="Enter"&&o.enter)o.enter()};
+}
+const gClose=()=>$("gate").classList.remove("on");
+function updateLockUI(){
+  const b=$("lockBtn");
+  if(!pinHash){b.className="off";b.textContent="🔓 Activar bloqueo"}
+  else if(unlocked){b.className="on";b.textContent="🔒 Bloquear ya"}
+  else{b.className="";b.textContent="🔒 Papás"}
+  $("keyBtn").style.display=$("noLockBtn").style.display=pinHash&&unlocked?"":"none";
+}
+function relock(){unlocked=false;clearTimeout(relockT);updateLockUI();toast("🔒 Bloqueado")}
+function unlock(){unlocked=true;fails=0;clearTimeout(relockT);relockT=setTimeout(relock,5*60*1000);updateLockUI();toast("🔓 Desbloqueado 5 min")}
+function askWho(){
+  if($("gate").classList.contains("on"))return;
+  gView("🔒 Esto está bloqueado<br><b>¿Eres Saúl?</b>",{buttons:[
+    {t:"👦 Sí, soy Saúl",cls:"alt",fn:denySaul},
+    {t:"🧑 No, soy papá o mamá",fn:()=>askPin()}]});
+}
+function denySaul(){
+  if($("sound").checked){blip(300,.18,"square",.2);blip(200,.35,"square",.2,.18)}
+  gView("🙅 ¡Lo siento, Saúl!<div class='sub'>Solo papá o mamá pueden cambiar esto.<br>¡Tú sigue con tu rutina! 🚀</div>",{buttons:[{t:"Vale 👍",cls:"go",fn:gClose}]});
+}
+function askPin(err){
+  const wait=Math.ceil((lockedUntil-Date.now())/1000);
+  if(wait>0){gView(`⏳ Demasiados intentos<div class='sub'>Espera ${wait} segundos.</div>`,{buttons:[{t:"OK",cls:"ghost",fn:gClose}]});return}
+  const go=async()=>{
+    const v=$("gIn").value;
+    if(await hashPin(v)===pinHash){gClose();unlock();return}
+    if(++fails>=3){fails=0;lockedUntil=Date.now()+60000;askPin();return}
+    askPin(`PIN incorrecto ❌ (te quedan ${3-fails})`);
+  };
+  gView("🔑 <b>Pregunta de papás</b><br>Escribe el PIN secreto"+(err?`<div class='err'>${err}</div>`:""),
+    {input:true,enter:go,buttons:[{t:"Cancelar",cls:"ghost",fn:gClose},{t:"Entrar",cls:"go",fn:go}]});
+}
+function setupPin(err){
+  if($("gate").classList.contains("on")&&!err)return;
+  const t1="👨‍👩‍👦 <b>Papá o mamá:</b> crea un PIN de 4 números";
+  const step1=e=>{
+    const go=()=>{const v=$("gIn").value;if(/^\d{4}$/.test(v))step2(v);else step1("Tienen que ser 4 números")};
+    gView(t1+(e?`<div class='err'>${e}</div>`:"<div class='sub'>Saúl no debe verlo. Sin el PIN no se puede cambiar nada.</div>"),
+      {input:true,enter:go,buttons:[{t:"Cancelar",cls:"ghost",fn:gClose},{t:"Siguiente",cls:"go",fn:go}]});
+  };
+  const step2=a=>{
+    const go=async()=>{
+      if($("gIn").value!==a){step1("Los PIN no coinciden ❌ Empieza otra vez");return}
+      pinHash=await hashPin(a);try{localStorage.setItem("saul-pin",pinHash)}catch(e){}
+      gClose();unlock();toast("🔒 Bloqueo activado");
+    };
+    gView("Repite el PIN",{input:true,enter:go,buttons:[{t:"Cancelar",cls:"ghost",fn:gClose},{t:"Activar 🔒",cls:"go",fn:go}]});
+  };
+  step1();
+}
+$("lockBtn").onclick=()=>{ if(!pinHash)setupPin(); else if(unlocked)relock(); else askWho() };
+$("keyBtn").onclick=()=>setupPin();
+$("noLockBtn").onclick=()=>gView("¿Quitar el bloqueo?<div class='sub'>Saúl podrá cambiarlo todo.</div>",{buttons:[{t:"Cancelar",cls:"ghost",fn:gClose},{t:"Sí, quitar",cls:"stop",fn:()=>{pinHash=null;unlocked=false;try{localStorage.removeItem("saul-pin")}catch(e){}gClose();updateLockUI();toast("🔓 Bloqueo quitado")}}]});
+// Intercepta cualquier intento de modificar mientras está bloqueado (solo "¡Vamos!" queda libre)
+function isBlocked(t){
+  if(!isLocked()||!(t instanceof Element))return false;
+  if(t.closest("#gate,#modal,#pick,#lockbar"))return false;
+  if(t.closest("#start"))return S.running;
+  return !!t.closest("#prev,#skip,#reset,.opts,.routines,.tasks,.add");
+}
+document.addEventListener("click",e=>{if(isBlocked(e.target)){e.preventDefault();e.stopPropagation();askWho()}},true);
+document.addEventListener("focusin",e=>{if(isBlocked(e.target)){e.target.blur();askWho()}},true);
+updateLockUI();
 
 /* ============ ARRANQUE ============ */
 renderRoutines();renderEmojis();loadTask(0);

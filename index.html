@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tic‑Toc de Saúl ⏱️</title>
+<title>Tic‑Toc ⏱️ Timer de rutinas</title>
 <meta name="claude:search" content="Temporizador digital colorido y divertido para rutinas: hace tic-toc cada segundo y lo acelera en los últimos 10 segundos. Se programan tareas con emoji y distintos tiempos, se guardan rutinas y se pasa de una a otra automáticamente. Tiene anillo de progreso, mascota que se balancea, cuenta atrás gigante y confeti al terminar. También conocido como cronómetro de rutinas o timer visual para niños.">
 <style>
   :root{
@@ -158,7 +158,7 @@
 <div class="prize" id="prize"><div class="card"><div class="pe" id="pe"></div><div class="pt" id="pt"></div><div class="ps" id="ps"></div></div></div>
 
 <main class="app">
-  <h1><span>⏱️</span> Tic‑Toc de Saúl <span>🚀</span></h1>
+  <h1><span>⏱️</span> Tic‑Toc <span>🚀</span></h1>
 
   <section class="panel stage" id="stage">
     <div class="now" id="now">¡Listo para empezar! 🎉</div>
@@ -341,7 +341,7 @@ function draw(){
   $("time").textContent=fmt(rem);
   const frac=S.total?S.remainMs/S.total:0;
   $("prog").style.strokeDashoffset=C*(1-frac);
-  document.title=S.running?`${fmt(rem)} · Tic‑Toc de Saúl`:"Tic‑Toc de Saúl ⏱️";
+  document.title=S.running?`${fmt(rem)} · Tic‑Toc`:"Tic‑Toc ⏱️";
 }
 function start(){
   if(!tasks.length){toast("¡Añade una tarea primero! ✏️");return}

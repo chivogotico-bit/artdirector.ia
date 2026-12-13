@@ -2,7 +2,14 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tic‑Toc">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#5b3df5">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <title>Tic‑Toc ⏱️ Timer de rutinas</title>
 <meta name="claude:search" content="Temporizador digital colorido y divertido para rutinas: hace tic-toc cada segundo y lo acelera en los últimos 10 segundos. Se programan tareas con emoji y distintos tiempos, se guardan rutinas y se pasa de una a otra automáticamente. Tiene anillo de progreso, mascota que se balancea, cuenta atrás gigante y confeti al terminar. También conocido como cronómetro de rutinas o timer visual para niños.">
 <style>
@@ -30,7 +37,7 @@
   .b3{width:300px;height:300px;right:-100px;bottom:-60px;animation-delay:-6s}
   @keyframes float{50%{transform:translateY(-26px) scale(1.06)}}
 
-  .app{position:relative;max-width:1100px;margin:0 auto;padding:18px;display:grid;gap:18px;
+  .app{position:relative;max-width:1100px;margin:0 auto;padding:18px;padding-top:calc(18px + env(safe-area-inset-top));padding-bottom:calc(18px + env(safe-area-inset-bottom));display:grid;gap:18px;
        grid-template-columns:1.15fr 1fr}
   @media(max-width:860px){.app{grid-template-columns:1fr}}
   h1{grid-column:1/-1;margin:0;color:#fff;font-size:clamp(28px,5vw,46px);text-align:center;
@@ -132,7 +139,7 @@
   .pgrid button.auto{grid-column:1/-1;font-size:18px}
   .prz{background:#fff3c4;color:var(--ink);box-shadow:0 3px 0 rgba(0,0,0,.18);padding:4px 8px;border-radius:14px;font-size:22px;line-height:1.1}
   .task{grid-template-columns:auto 1fr auto auto auto !important}
-  #lockbar{position:fixed;top:10px;right:10px;z-index:90;display:flex;gap:8px}
+  #lockbar{position:fixed;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));z-index:90;display:flex;gap:8px}
   #lockbar button{padding:8px 14px;font-size:16px;background:#fff;color:var(--ink)}
   #lockbar button.on{background:var(--ok);color:#073}
   #lockbar button.off{background:var(--accent)}
@@ -147,7 +154,7 @@
 <body>
 <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
 <canvas id="fx"></canvas>
-<div id="lockbar"><button id="keyBtn" class="ghost" style="display:none" title="Cambiar PIN">🔑 PIN</button><button id="noLockBtn" class="ghost" style="display:none" title="Quitar bloqueo">🚫 Quitar</button><button id="lockBtn" class="off">🔓 Activar bloqueo</button></div>
+<div id="lockbar"><button id="a2hs" class="ghost" title="Añadir a la pantalla de inicio">📲 Poner en pantalla</button><button id="keyBtn" class="ghost" style="display:none" title="Cambiar PIN">🔑 PIN</button><button id="noLockBtn" class="ghost" style="display:none" title="Quitar bloqueo">🚫 Quitar</button><button id="lockBtn" class="off">🔓 Activar bloqueo</button></div>
 <div class="modal" id="gate" style="z-index:100"><div class="box"><div id="gMsg"></div><input type="password" id="gIn" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="····"><div class="btns" id="gBtns"></div></div></div>
 <div class="modal" id="modal"><div class="box"><div id="mMsg"></div><input type="text" id="mIn"><div class="btns"><button class="ghost" id="mNo">Cancelar</button><button class="go" style="font-size:19px;padding:10px 22px" id="mOk">OK</button></div></div></div>
 <div class="toast" id="toast"></div>
@@ -536,6 +543,14 @@ function setupPin(err){
 }
 $("lockBtn").onclick=()=>{ if(!pinHash)setupPin(); else if(unlocked)relock(); else askWho() };
 $("keyBtn").onclick=()=>setupPin();
+// Acceso directo en la pantalla de inicio (iOS no permite instalarlo con un solo toque: se guía paso a paso)
+const standalone=()=>window.navigator.standalone===true||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches);
+if(standalone())$("a2hs").style.display="none";
+$("a2hs").onclick=()=>{
+  if($("gate").classList.contains("on"))return;
+  gView("📲 <b>Poner el timer en la pantalla</b><div class='sub' style='text-align:left;line-height:1.7'>1️⃣ Toca <b>Compartir</b> ⬆️ (arriba en Safari)<br>2️⃣ Elige <b>«Añadir a pantalla de inicio»</b><br>3️⃣ Toca <b>Añadir</b> ✅<br><br>Solo funciona abriendo la página en <b>Safari</b>.</div>",
+    {buttons:[{t:"¡Entendido!",cls:"go",fn:gClose}]});
+};
 $("noLockBtn").onclick=()=>gView("¿Quitar el bloqueo?<div class='sub'>Saúl podrá cambiarlo todo.</div>",{buttons:[{t:"Cancelar",cls:"ghost",fn:gClose},{t:"Sí, quitar",cls:"stop",fn:()=>{pinHash=null;unlocked=false;try{localStorage.removeItem("saul-pin")}catch(e){}gClose();updateLockUI();toast("🔓 Bloqueo quitado")}}]});
 // Intercepta cualquier intento de modificar mientras está bloqueado (solo "¡Vamos!" queda libre)
 function isBlocked(t){

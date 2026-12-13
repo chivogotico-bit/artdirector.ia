@@ -126,6 +126,12 @@
   @keyframes spinPop{0%,100%{transform:rotate(-10deg) scale(1)}50%{transform:rotate(10deg) scale(1.12)}}
   .shelf{min-height:40px;font-size:30px;text-align:center;letter-spacing:2px}
   .shelf small{font-size:15px;font-weight:800;letter-spacing:0;color:#6a5fa8;margin-right:6px}
+  .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;max-height:46vh;overflow:auto}
+  .pgrid button{background:#f6f3ff;color:var(--ink);box-shadow:0 3px 0 rgba(0,0,0,.15);padding:8px 4px;font-size:32px;border-radius:16px;line-height:1}
+  .pgrid button.sel{background:var(--accent)}
+  .pgrid button.auto{grid-column:1/-1;font-size:18px}
+  .prz{background:#fff3c4;color:var(--ink);box-shadow:0 3px 0 rgba(0,0,0,.18);padding:4px 8px;border-radius:14px;font-size:22px;line-height:1.1}
+  .task{grid-template-columns:auto 1fr auto auto auto !important}
 </style>
 </head>
 <body>
@@ -133,6 +139,10 @@
 <canvas id="fx"></canvas>
 <div class="modal" id="modal"><div class="box"><div id="mMsg"></div><input type="text" id="mIn"><div class="btns"><button class="ghost" id="mNo">Cancelar</button><button class="go" style="font-size:19px;padding:10px 22px" id="mOk">OK</button></div></div></div>
 <div class="toast" id="toast"></div>
+<div class="modal" id="pick"><div class="box"><div>🎁 ¿Qué premio se lleva?</div>
+  <div class="pgrid" id="pgrid"></div>
+  <input type="text" id="pmsg" maxlength="32" placeholder="Mensaje propio (opcional)">
+  <div class="btns"><button class="ghost" id="pNo">Cancelar</button></div></div></div>
 <div class="prize" id="prize"><div class="card"><div class="pe" id="pe"></div><div class="pt" id="pt"></div><div class="ps" id="ps"></div></div></div>
 
 <main class="app">
@@ -176,6 +186,7 @@
       <div class="row">
         <input type="number" id="newMin" min="0" max="180" value="5" aria-label="minutos"> min
         <input type="number" id="newSec" min="0" max="59" value="0" aria-label="segundos"> seg
+        <button class="ghost" id="newPrize" title="Premio de la tarea">🎁 🎲</button>
         <button id="addBtn">➕ Añadir</button>
         <button class="ghost" id="saveR" title="Guardar como rutina">💾 Guardar rutina</button>
       </div>
@@ -198,7 +209,7 @@ let store=JSON.parse(ls("saul-rutinas")||"null")||DEFAULTS;
 let current=ls("saul-actual")||Object.keys(store)[0];
 if(!store[current]) current=Object.keys(store)[0];
 let tasks=JSON.parse(JSON.stringify(store[current]));
-let pickedEmoji=EMOJIS[0];
+let pickedEmoji=EMOJIS[0],pickedPrize=null;
 const $=id=>document.getElementById(id);
 function ask(msg,def,cb){ // sustituye a prompt()/confirm() (bloqueados en el visor)
   $("mMsg").textContent=msg;const i=$("mIn");i.style.display=def===null?"none":"";i.value=def||"";
@@ -251,7 +262,17 @@ const THEMED={"🪥":["😁","¡Sonrisa de estrella!"],"🍳":["💪","¡Fuerza 
   "📚":["🧠","¡Cerebro de genio!"],"🎨":["🖼️","¡Artista famoso!"],"🧸":["🤗","¡Abrazo de oso!"],"🚿":["🫧","¡Limpio como una burbuja!"],
   "🛏️":["🏰","¡Cama de rey!"],"🍎":["🥇","¡Súper sano!"],"⚽":["🏆","¡Golazo!"],"🎮":["🕹️","¡Nivel superado!"],
   "🧹":["✨","¡Todo reluciente!"],"🐶":["🦴","¡Hueso para tu amigo!"],"🎵":["🎤","¡Estrella del rock!"],"🚗":["🏁","¡Meta alcanzada!"]};
-const prizeFor=t=>THEMED[t.e]||nextPrize();
+const prizeFor=t=>t.p||THEMED[t.e]||nextPrize();
+const ALLP=(()=>{const m=new Map();[...Object.values(THEMED),...PRIZES].forEach(p=>{if(!m.has(p[0]))m.set(p[0],p)});return [...m.values()]})();
+function pickPrize(cur,cb){ // elegir premio (null = automático)
+  const g=$("pgrid");g.innerHTML="";$("pmsg").value=cur&&cur[1]&&!ALLP.some(p=>p[1]===cur[1])?cur[1]:"";
+  const done=v=>{$("pick").classList.remove("on");cb(v)};
+  const a=document.createElement("button");a.className="auto"+(cur?"":" sel");a.textContent="🎲 Automático (según la tarea)";a.onclick=()=>done(null);g.appendChild(a);
+  ALLP.forEach(p=>{const b=document.createElement("button");b.textContent=p[0];b.title=p[1];b.className=cur&&cur[0]===p[0]?"sel":"";
+    b.onclick=()=>{const m=$("pmsg").value.trim();done([p[0],m||p[1]])};g.appendChild(b)});
+  $("pNo").onclick=()=>$("pick").classList.remove("on");
+  $("pick").classList.add("on");
+}
 function showPrize(p,sub){
   $("pe").textContent=p[0];$("pt").textContent=p[1];$("ps").textContent=sub;
   $("prize").classList.add("on");clearTimeout(showPrize.t);showPrize.t=setTimeout(()=>$("prize").classList.remove("on"),2300);
@@ -395,10 +416,11 @@ function renderTasks(){
     const li=document.createElement("li");
     li.className="task"+(i===S.idx&&S.idx<tasks.length?" cur":"")+(i<S.idx?" done":"");
     li.innerHTML=`<button class="emo" title="Ir a esta tarea">${i<S.idx?(S.prizes[i]?S.prizes[i][0]:"✅"):t.e}</button>
-      <span class="nm"></span><span class="dur">${fmt(t.s)}</span>
+      <span class="nm"></span><button class="prz" title="Elegir premio">${t.p?t.p[0]:"🎲"}</button><span class="dur">${fmt(t.s)}</span>
       <span class="acts"><button class="mini ghost" data-a="up">⬆</button><button class="mini ghost" data-a="dn">⬇</button><button class="mini stop" data-a="rm">✖</button></span>`;
     li.querySelector(".nm").textContent=t.n;
     li.querySelector(".emo").onclick=()=>goTo(i);
+    li.querySelector(".prz").onclick=()=>pickPrize(t.p,v=>{if(v)t.p=v;else delete t.p;sync();renderTasks()});
     li.querySelector(".dur").onclick=()=>{ // editar tiempo rápido
       ask("Tiempo en minutos (ej. 2.5 = 2 min 30 s):",(t.s/60).toString(),v=>{
         const n=parseFloat(String(v).replace(",","."));if(!(n>0))return;
@@ -424,10 +446,12 @@ function addTask(){
   const s=(+$("newMin").value||0)*60+(+$("newSec").value||0);
   if(!n){toast("Ponle un nombre ✏️");$("newName").focus();return}
   if(s<=0){toast("¡Pon un tiempo! ⏱️");return}
-  tasks.push({e:pickedEmoji,n,s});sync();$("newName").value="";
+  const nt={e:pickedEmoji,n,s};if(pickedPrize)nt.p=pickedPrize;
+  tasks.push(nt);sync();$("newName").value="";pickedPrize=null;$("newPrize").textContent="🎁 🎲";
   if(S.idx>=tasks.length-1&&!S.running&&tasks.length===1)loadTask(0);else renderTasks();
 }
 $("addBtn").onclick=addTask;
+$("newPrize").onclick=()=>pickPrize(pickedPrize,v=>{pickedPrize=v;$("newPrize").textContent="🎁 "+(v?v[0]:"🎲")});
 $("newName").addEventListener("keydown",e=>{if(e.key==="Enter")addTask()});
 $("saveR").onclick=()=>{
   ask("Nombre de la rutina nueva (con un emoji queda genial):","⭐ Mi rutina",n=>{

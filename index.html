@@ -247,6 +247,11 @@ const ding=()=>{ if(!$("sound").checked)return; SFX[sfxN++%SFX.length]() };
 const PRIZES=[["🏅","¡Medalla de campeón!"],["🌟","¡Estrella brillante!"],["🦄","¡Unicornio mágico!"],["🍦","¡Un helado!"],["🚀","¡Cohete al espacio!"],["🎈","¡Globo gigante!"],["🍭","¡Piruleta dulce!"],["🦖","¡Dino poderoso!"],["⚽","¡Golazo!"],["👑","¡Corona real!"],["🐉","¡Dragón amigo!"],["🎁","¡Regalo sorpresa!"]];
 let prizeBag=[];
 function nextPrize(){ if(!prizeBag.length)prizeBag=PRIZES.slice().sort(()=>Math.random()-.5); return prizeBag.pop() }
+const THEMED={"🪥":["😁","¡Sonrisa de estrella!"],"🍳":["💪","¡Fuerza de campeón!"],"👕":["🦸","¡Superhéroe vestido!"],"🎒":["🎓","¡Listo para la aventura!"],
+  "📚":["🧠","¡Cerebro de genio!"],"🎨":["🖼️","¡Artista famoso!"],"🧸":["🤗","¡Abrazo de oso!"],"🚿":["🫧","¡Limpio como una burbuja!"],
+  "🛏️":["🏰","¡Cama de rey!"],"🍎":["🥇","¡Súper sano!"],"⚽":["🏆","¡Golazo!"],"🎮":["🕹️","¡Nivel superado!"],
+  "🧹":["✨","¡Todo reluciente!"],"🐶":["🦴","¡Hueso para tu amigo!"],"🎵":["🎤","¡Estrella del rock!"],"🚗":["🏁","¡Meta alcanzada!"]};
+const prizeFor=t=>THEMED[t.e]||nextPrize();
 function showPrize(p,sub){
   $("pe").textContent=p[0];$("pt").textContent=p[1];$("ps").textContent=sub;
   $("prize").classList.add("on");clearTimeout(showPrize.t);showPrize.t=setTimeout(()=>$("prize").classList.remove("on"),2300);
@@ -346,7 +351,7 @@ function finishTask(){
   document.body.classList.remove("danger","warn");$("big10").textContent="";
   $("mascot").classList.remove("tick","fast","turbo");
   const last=S.idx>=tasks.length-1;
-  const pz=nextPrize();S.prizes[S.idx]=pz;renderShelf();
+  const pz=prizeFor(tasks[S.idx]);S.prizes[S.idx]=pz;renderShelf();
   showPrize(pz,last?"¡Rutina terminada!":`${tasks[S.idx].n} ✔️`);
   confetti(last?320:120);
   if(last){fanfare();document.body.classList.add("done");$("now").textContent="🏆 ¡Rutina completada, Saúl! 🏆";

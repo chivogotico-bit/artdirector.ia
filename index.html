@@ -43,12 +43,12 @@
   /* ---------- STAGE ---------- */
   .stage{display:flex;flex-direction:column;align-items:center;gap:10px;position:relative}
   .now{font-size:clamp(20px,3.4vw,30px);font-weight:800;text-align:center;min-height:1.3em}
-  .dial{position:relative;width:min(78vw,420px);aspect-ratio:1}
+  .dial{position:relative;width:min(78vw,420px);height:min(78vw,420px)}
   .dial svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
   .track{fill:none;stroke:#eee9ff;stroke-width:22}
   .prog{fill:none;stroke:var(--stage);stroke-width:22;stroke-linecap:round;
         transition:stroke .4s;filter:drop-shadow(0 6px 0 rgba(0,0,0,.12))}
-  .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}
+  .center{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}
   .mascot{font-size:clamp(54px,12vw,96px);line-height:1;transform-origin:50% 90%;user-select:none}
   .mascot.tick{animation:tick .5s ease-in-out infinite}
   .mascot.fast{animation:tick .22s ease-in-out infinite}
@@ -58,7 +58,7 @@
         color:var(--ink);transition:color .3s}
   body.danger .time{color:var(--bad);animation:pulse .5s infinite}
   @keyframes pulse{50%{transform:scale(1.1)}}
-  .big10{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+  .big10{position:absolute;top:0;right:0;bottom:0;left:0;display:none;align-items:center;justify-content:center;
          font-size:clamp(160px,38vw,300px);font-weight:900;color:var(--bad);opacity:.18;pointer-events:none}
   body.danger .big10{display:flex}
   .pop{animation:pop .45s ease-out}
@@ -105,18 +105,18 @@
   .emoPick button.sel{background:var(--accent)}
   .total{font-weight:800;margin-top:10px;text-align:right;color:#6a5fa8}
 
-  #fx{position:fixed;inset:0;pointer-events:none;z-index:50}
+  #fx{position:fixed;top:0;right:0;bottom:0;left:0;pointer-events:none;z-index:50}
   .toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-200%);opacity:0;background:var(--accent);color:var(--ink);
          font-weight:900;font-size:24px;padding:12px 26px;border-radius:999px;box-shadow:0 6px 0 rgba(0,0,0,.25);
          transition:transform .35s cubic-bezier(.3,1.6,.5,1);z-index:60;white-space:nowrap}
   .toast.show{transform:translate(-50%,0);opacity:1}
   .shake{animation:shake .4s}
   @keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
-  .modal{position:fixed;inset:0;background:rgba(29,17,71,.55);display:none;align-items:center;justify-content:center;z-index:80;padding:20px}
+  .modal{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(29,17,71,.55);display:none;align-items:center;justify-content:center;z-index:80;padding:20px}
   .modal.on{display:flex}
   .modal .box{background:#fff;border-radius:28px;padding:22px;max-width:420px;width:100%;display:grid;gap:14px;box-shadow:0 10px 0 rgba(0,0,0,.25);font-weight:800;font-size:19px}
   .modal .btns{display:flex;gap:10px;justify-content:flex-end}
-  .prize{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:70;background:rgba(29,17,71,.45);pointer-events:none}
+  .prize{position:fixed;top:0;right:0;bottom:0;left:0;display:none;align-items:center;justify-content:center;z-index:70;background:rgba(29,17,71,.45);pointer-events:none}
   .prize.on{display:flex}
   .prize .card{background:#fff;border-radius:40px;padding:26px 44px;text-align:center;box-shadow:0 12px 0 rgba(0,0,0,.28);animation:bounceIn .7s cubic-bezier(.3,1.6,.5,1)}
   .prize .pe{font-size:clamp(110px,26vw,190px);line-height:1;display:inline-block;animation:spinPop 1.2s ease-in-out infinite}
@@ -141,6 +141,7 @@
   #gate input{text-align:center;font-size:28px;letter-spacing:8px}
   #gMsg .err{color:var(--bad);font-size:16px;margin-top:6px}
   #gMsg .sub{font-weight:700;font-size:16px;color:#6a5fa8;margin-top:6px}
+  .controls>*,.opts>*,.routines>*,.acts>*,.emoPick>*,.add .row>*,.btns>*,#lockbar>*{margin:3px}
 </style>
 </head>
 <body>

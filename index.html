@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tic‑Toc de Saúl ⏱️</title>
+<style>
+  :root{
+    --bg:#5b3df5; --bg2:#8a5cff; --ink:#1d1147; --card:#fff;
+    --accent:#ffd23f; --ok:#2ee59d; --warn:#ffb020; --bad:#ff3d5a;
+    --stage:var(--ok);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%}
+  body{
+    font-family:"Baloo 2","Fredoka","Comic Sans MS","Trebuchet MS",system-ui,sans-serif;
+    color:var(--ink);
+    background:radial-gradient(circle at 20% 10%,var(--bg2),var(--bg) 60%) fixed;
+    transition:background .6s;
+    overflow-x:hidden;
+  }
+  body.warn{--stage:var(--warn)}
+  body.danger{--stage:var(--bad);background:radial-gradient(circle at 50% 30%,#ff6b81,#d3173a 70%) fixed}
+  body.done{background:radial-gradient(circle at 50% 30%,#7affc8,#12b76a 70%) fixed}
+  /* floating blobs */
+  .blob{position:fixed;border-radius:50%;opacity:.18;background:#fff;pointer-events:none;animation:float 9s ease-in-out infinite}
+  .b1{width:220px;height:220px;left:-60px;top:60px}
+  .b2{width:140px;height:140px;right:5%;top:20%;animation-delay:-3s}
+  .b3{width:300px;height:300px;right:-100px;bottom:-60px;animation-delay:-6s}
+  @keyframes float{50%{transform:translateY(-26px) scale(1.06)}}
+
+  .app{position:relative;max-width:1100px;margin:0 auto;padding:18px;display:grid;gap:18px;
+       grid-template-columns:1.15fr 1fr}
+  @media(max-width:860px){.app{grid-template-columns:1fr}}
+  h1{grid-column:1/-1;margin:0;color:#fff;font-size:clamp(28px,5vw,46px);text-align:center;
+     text-shadow:0 4px 0 rgba(0,0,0,.25);letter-spacing:.5px}
+  h1 span{display:inline-block;animation:wob 2s ease-in-out infinite}
+  @keyframes wob{50%{transform:rotate(-8deg) scale(1.1)}}
+
+  .panel{background:var(--card);border-radius:32px;padding:20px;box-shadow:0 10px 0 rgba(0,0,0,.22)}
+
+  /* ---------- STAGE ---------- */
+  .stage{display:flex;flex-direction:column;align-items:center;gap:10px;position:relative}
+  .now{font-size:clamp(20px,3.4vw,30px);font-weight:800;text-align:center;min-height:1.3em}
+  .dial{position:relative;width:min(78vw,420px);aspect-ratio:1}
+  .dial svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+  .track{fill:none;stroke:#eee9ff;stroke-width:22}
+  .prog{fill:none;stroke:var(--stage);stroke-width:22;stroke-linecap:round;
+        transition:stroke .4s;filter:drop-shadow(0 6px 0 rgba(0,0,0,.12))}
+  .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}
+  .mascot{font-size:clamp(54px,12vw,96px);line-height:1;transform-origin:50% 90%;user-select:none}
+  .mascot.tick{animation:tick .5s ease-in-out infinite}
+  .mascot.fast{animation:tick .22s ease-in-out infinite}
+  .mascot.turbo{animation:tick .12s ease-in-out infinite}
+  @keyframes tick{0%,100%{transform:rotate(-9deg) translateY(0)}50%{transform:rotate(9deg) translateY(-6px)}}
+  .time{font-weight:900;font-size:clamp(46px,11vw,92px);line-height:1;font-variant-numeric:tabular-nums;
+        color:var(--ink);transition:color .3s}
+  body.danger .time{color:var(--bad);animation:pulse .5s infinite}
+  @keyframes pulse{50%{transform:scale(1.1)}}
+  .big10{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+         font-size:clamp(160px,38vw,300px);font-weight:900;color:var(--bad);opacity:.18;pointer-events:none}
+  body.danger .big10{display:flex}
+  .pop{animation:pop .45s ease-out}
+  @keyframes pop{0%{transform:scale(1.6);opacity:.5}100%{transform:scale(1);opacity:.18}}
+
+  .controls{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+  button{font:inherit;font-weight:800;cursor:pointer;border:0;border-radius:22px;padding:12px 20px;
+         color:#fff;background:var(--bg);box-shadow:0 6px 0 rgba(0,0,0,.28);transition:transform .08s,box-shadow .08s}
+  button:active{transform:translateY(5px);box-shadow:0 1px 0 rgba(0,0,0,.28)}
+  button:disabled{opacity:.4;pointer-events:none}
+  .go{background:var(--ok);color:#073;font-size:clamp(22px,4vw,30px);padding:14px 34px}
+  .stop{background:var(--bad)}
+  .go.stop{color:#fff}
+  .alt{background:#ff8a3d}
+  .ghost{background:#eee9ff;color:var(--ink)}
+  .mini{padding:6px 10px;border-radius:14px;font-size:15px;box-shadow:0 3px 0 rgba(0,0,0,.2)}
+
+  .opts{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;font-weight:700;font-size:15px}
+  .opts label{display:flex;gap:6px;align-items:center;cursor:pointer}
+  input[type=checkbox]{width:20px;height:20px;accent-color:var(--bg)}
+
+  /* ---------- LIST ---------- */
+  h2{margin:0 0 10px;font-size:26px}
+  .routines{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .chip{background:#eee9ff;color:var(--ink);padding:8px 14px;border-radius:999px;box-shadow:0 3px 0 rgba(0,0,0,.15);font-size:15px}
+  .chip.on{background:var(--accent)}
+  .tasks{list-style:none;margin:0;padding:0;display:grid;gap:10px;max-height:46vh;overflow:auto;padding-bottom:6px}
+  .task{display:grid;grid-template-columns:auto 1fr auto auto;gap:10px;align-items:center;
+        background:#f6f3ff;border-radius:20px;padding:10px 12px;border:3px solid transparent;transition:.2s}
+  .task.cur{border-color:var(--stage);background:#fff;transform:scale(1.03);box-shadow:0 6px 0 rgba(0,0,0,.12)}
+  .task.done{opacity:.55}
+  .task.done .nm{text-decoration:line-through}
+  .emo{font-size:34px;background:none;box-shadow:none;padding:0 4px;color:inherit}
+  .nm{font-weight:800;font-size:19px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dur{font-weight:900;color:var(--bg);font-variant-numeric:tabular-nums;font-size:19px}
+  .acts{display:flex;gap:4px}
+  .add{display:grid;grid-template-columns:auto 1fr;gap:8px;margin-top:14px;padding-top:14px;border-top:3px dashed #ddd6ff}
+  .add .row{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  input[type=text],input[type=number]{font:inherit;font-weight:700;border:3px solid #ddd6ff;border-radius:14px;padding:8px 10px;color:var(--ink);min-width:0}
+  input[type=number]{width:74px;text-align:center}
+  input[type=text]{width:100%}
+  .emoPick{display:flex;gap:4px;flex-wrap:wrap;grid-column:1/-1}
+  .emoPick button{background:#f6f3ff;box-shadow:none;padding:4px 6px;font-size:24px;border-radius:12px}
+  .emoPick button.sel{background:var(--accent)}
+  .total{font-weight:800;margin-top:10px;text-align:right;color:#6a5fa8}
+
+  #fx{position:fixed;inset:0;pointer-events:none;z-index:50}
+  .toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-200%);opacity:0;background:var(--accent);color:var(--ink);
+         font-weight:900;font-size:24px;padding:12px 26px;border-radius:999px;box-shadow:0 6px 0 rgba(0,0,0,.25);
+         transition:transform .35s cubic-bezier(.3,1.6,.5,1);z-index:60;white-space:nowrap}
+  .toast.show{transform:translate(-50%,0);opacity:1}
+  .shake{animation:shake .4s}
+  @keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+</style>
+</head>
+<body>
+<div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+<canvas id="fx"></canvas>
+<div class="toast" id="toast"></div>
+
+<main class="app">
+  <h1><span>⏱️</span> Tic‑Toc de Saúl <span>🚀</span></h1>
+
+  <section class="panel stage" id="stage">
+    <div class="now" id="now">¡Listo para empezar! 🎉</div>
+    <div class="dial">
+      <svg viewBox="0 0 200 200">
+        <circle class="track" cx="100" cy="100" r="88"/>
+        <circle class="prog" id="prog" cx="100" cy="100" r="88" stroke-dasharray="552.92" stroke-dashoffset="0"/>
+      </svg>
+      <div class="big10" id="big10"></div>
+      <div class="center">
+        <div class="mascot" id="mascot">⏰</div>
+        <div class="time" id="time">00:00</div>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="ghost" id="prev" title="Anterior">⏮️</button>
+      <button class="go" id="start">▶ ¡Vamos!</button>
+      <button class="ghost" id="skip" title="Saltar">⏭️</button>
+      <button class="alt" id="reset">🔄 Reiniciar</button>
+    </div>
+    <div class="opts">
+      <label><input type="checkbox" id="sound" checked> 🔊 Tic‑toc</label>
+      <label><input type="checkbox" id="auto" checked> ➡️ Pasar sola a la siguiente</label>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>📋 Rutinas</h2>
+    <div class="routines" id="routines"></div>
+    <ul class="tasks" id="tasks"></ul>
+    <div class="total" id="total"></div>
+
+    <div class="add">
+      <div class="emoPick" id="emoPick"></div>
+      <input type="text" id="newName" placeholder="Nueva tarea (ej. Lavarse los dientes)" maxlength="30">
+      <div class="row">
+        <input type="number" id="newMin" min="0" max="180" value="5" aria-label="minutos"> min
+        <input type="number" id="newSec" min="0" max="59" value="0" aria-label="segundos"> seg
+        <button id="addBtn">➕ Añadir</button>
+        <button class="ghost" id="saveR" title="Guardar como rutina">💾 Guardar rutina</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+/* ============ DATOS ============ */
+const EMOJIS=["🪥","🍳","👕","🎒","📚","🎨","🧸","🚿","🛏️","🍎","⚽","🎮","🧹","🐶","🎵","🚗"];
+const MASCOTS=["⏰","🐢","🦊","🐙","🦄","🐸","🤖","🐼"];
+const DEFAULTS={
+  "☀️ Mañana":[{e:"🛏️",n:"Hacer la cama",s:120},{e:"👕",n:"Vestirse",s:300},{e:"🍳",n:"Desayunar",s:600},{e:"🪥",n:"Dientes",s:120},{e:"🎒",n:"Mochila lista",s:60}],
+  "📚 Deberes":[{e:"📚",n:"Leer",s:600},{e:"🎨",n:"Dibujar",s:300},{e:"🧹",n:"Recoger",s:120}],
+  "🌙 Noche":[{e:"🚿",n:"Ducha",s:300},{e:"🪥",n:"Dientes",s:120},{e:"📚",n:"Cuento",s:300},{e:"🛏️",n:"¡A dormir!",s:60}]
+};
+let store=JSON.parse(localStorage.getItem("saul-rutinas")||"null")||DEFAULTS;
+let current=localStorage.getItem("saul-actual")||Object.keys(store)[0];
+if(!store[current]) current=Object.keys(store)[0];
+let tasks=JSON.parse(JSON.stringify(store[current]));
+let pickedEmoji=EMOJIS[0];
+const $=id=>document.getElementById(id);
+const persist=()=>{localStorage.setItem("saul-rutinas",JSON.stringify(store));localStorage.setItem("saul-actual",current)};
+const fmt=s=>{s=Math.max(0,Math.ceil(s));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")};
+
+/* ============ AUDIO ============ */
+let ac=null;
+function audio(){ if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)()} if(ac.state==="suspended")ac.resume(); return ac}
+function blip(freq,dur,type,vol,when=0,slide=0){
+  const a=audio(),t=a.currentTime+when;
+  const o=a.createOscillator(),g=a.createGain();
+  o.type=type;o.frequency.setValueAtTime(freq,t);
+  if(slide)o.frequency.exponentialRampToValueAtTime(freq*slide,t+dur);
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+0.005);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g).connect(a.destination);o.start(t);o.stop(t+dur+0.02);
+}
+let flip=false;
+function tickSound(level){ // level 0 normal, 1 rápido, 2 turbo
+  if(!$("sound").checked)return;
+  flip=!flip;
+  const base=flip?1250:880;                 // TIC agudo / TOC grave
+  const f=base*(1+level*0.28);
+  const vol=0.22+level*0.1;
+  blip(f,0.07,"square",vol);
+  blip(f*0.5,0.09,"triangle",vol*0.9);
+}
+const ding=()=>{ if(!$("sound").checked)return; [659,784,988].forEach((f,i)=>blip(f,0.25,"triangle",0.3,i*0.1)) };
+function fanfare(){ if(!$("sound").checked)return;
+  [523,659,784,1047,784,1047,1319].forEach((f,i)=>blip(f,0.3,"square",0.22,i*0.12));
+  blip(130,0.6,"sawtooth",0.15,0.8);
+}
+
+/* ============ CONFETI ============ */
+const cv=$("fx"),cx=cv.getContext("2d");let parts=[],raf2=0;
+function size(){cv.width=innerWidth;cv.height=innerHeight}addEventListener("resize",size);size();
+function confetti(n=160){
+  const cols=["#ffd23f","#ff3d5a","#2ee59d","#5b3df5","#ff8a3d","#2bc4ff","#fff"];
+  for(let i=0;i<n;i++)parts.push({x:innerWidth/2+(Math.random()-.5)*200,y:innerHeight*.45,
+    vx:(Math.random()-.5)*16,vy:-Math.random()*16-4,r:Math.random()*8+4,c:cols[i%cols.length],a:Math.random()*6,va:(Math.random()-.5)*.4,life:140+Math.random()*60});
+  if(!raf2)loopFx();
+}
+function loopFx(){
+  cx.clearRect(0,0,cv.width,cv.height);
+  parts=parts.filter(p=>p.life-->0);
+  for(const p of parts){p.vy+=.35;p.x+=p.vx;p.y+=p.vy;p.a+=p.va;
+    cx.save();cx.translate(p.x,p.y);cx.rotate(p.a);cx.fillStyle=p.c;cx.globalAlpha=Math.min(1,p.life/40);
+    cx.fillRect(-p.r,-p.r/2,p.r*2,p.r);cx.restore()}
+  raf2=parts.length?requestAnimationFrame(loopFx):0;
+  if(!parts.length)cx.clearRect(0,0,cv.width,cv.height);
+}
+function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("show"),2200)}
+
+/* ============ MOTOR DEL TIMER ============ */
+const C=2*Math.PI*88;
+const S={idx:0,running:false,endAt:0,remainMs:0,total:0,nextTick:0,lastBig:-1,mascot:0};
+let raf=0;
+
+function setStage(rem){
+  const b=document.body;
+  b.classList.remove("done");
+  b.classList.toggle("danger",S.running&&rem<=10&&rem>0);
+  b.classList.toggle("warn",S.running&&rem>10&&rem<=30);
+  const m=$("mascot");m.classList.remove("tick","fast","turbo");
+  if(S.running)m.classList.add(rem<=3?"turbo":rem<=10?"fast":"tick");
+}
+function loadTask(i){
+  S.idx=i;const t=tasks[i];
+  S.total=t?t.s*1000:0;S.remainMs=S.total;
+  S.mascot=i%MASCOTS.length;
+  $("mascot").textContent=t?t.e:"⏰";
+  $("now").textContent=t?`${t.e} ${t.n}`:"Añade tareas para empezar 👉";
+  draw();renderTasks();
+}
+function draw(){
+  const rem=S.remainMs/1000;
+  $("time").textContent=fmt(rem);
+  const frac=S.total?S.remainMs/S.total:0;
+  $("prog").style.strokeDashoffset=C*(1-frac);
+  document.title=S.running?`${fmt(rem)} · Tic‑Toc de Saúl`:"Tic‑Toc de Saúl ⏱️";
+}
+function start(){
+  if(!tasks.length){toast("¡Añade una tarea primero! ✏️");return}
+  audio();
+  if(S.remainMs<=0)loadTask(S.idx);
+  S.running=true;$("start").textContent="⏸ Pausa";$("start").classList.add("stop");
+  const now=performance.now();
+  S.endAt=now+S.remainMs;
+  S.nextTick=now+ (S.remainMs%1000||1000);   // primer tic cuando cambie el segundo
+  S.lastBig=-1;
+  cancelAnimationFrame(raf);raf=requestAnimationFrame(frame);
+}
+function pause(){
+  S.running=false;cancelAnimationFrame(raf);
+  $("start").textContent="▶ Seguir";$("start").classList.remove("stop");
+  setStage(99);document.body.classList.remove("danger","warn");$("big10").textContent="";
+}
+function frame(now){
+  if(!S.running)return;
+  S.remainMs=Math.max(0,S.endAt-now);
+  const remS=Math.ceil(S.remainMs/1000);
+  // tic‑toc: 1/seg → 2/seg (últimos 10) → 4/seg (últimos 3)
+  if(S.remainMs>0&&now>=S.nextTick){
+    const level=S.remainMs<=3000?2:S.remainMs<=10000?1:0;
+    tickSound(level);
+    S.nextTick+= level===2?250:level===1?500:1000;
+    if(S.nextTick<now)S.nextTick=now+250;
+  }
+  // número gigante de fondo
+  if(remS<=10&&remS>0&&remS!==S.lastBig){
+    S.lastBig=remS;const b=$("big10");b.textContent=remS;b.classList.remove("pop");void b.offsetWidth;b.classList.add("pop");
+    $("stage").classList.remove("shake");void $("stage").offsetWidth;if(remS<=3)$("stage").classList.add("shake");
+  }
+  setStage(remS);draw();
+  if(S.remainMs<=0){finishTask();return}
+  raf=requestAnimationFrame(frame);
+}
+function finishTask(){
+  S.running=false;S.remainMs=0;draw();
+  document.body.classList.remove("danger","warn");$("big10").textContent="";
+  $("mascot").classList.remove("tick","fast","turbo");
+  const last=S.idx>=tasks.length-1;
+  confetti(last?320:120);
+  if(last){fanfare();document.body.classList.add("done");$("now").textContent="🏆 ¡Rutina completada, Saúl! 🏆";
+    $("mascot").textContent="🎉";toast("¡LO LOGRASTE! ⭐⭐⭐");
+    $("start").textContent="▶ Otra vez";$("start").classList.remove("stop");S.idx=tasks.length;renderTasks();return}
+  ding();toast(`¡Hecho! ${tasks[S.idx].e} ✅`);
+  $("start").classList.remove("stop");
+  if($("auto").checked){setTimeout(()=>{document.body.classList.remove("done");loadTask(S.idx+1);start()},1600)}
+  else{setTimeout(()=>{loadTask(S.idx+1);$("start").textContent="▶ ¡Vamos!"},1200)}
+}
+function goTo(i){
+  pause();document.body.classList.remove("danger","warn","done");
+  loadTask(Math.min(Math.max(i,0),Math.max(tasks.length-1,0)));
+  $("start").textContent="▶ ¡Vamos!";$("start").classList.remove("stop");
+}
+$("start").onclick=()=>{ if(S.running)pause(); else{ if(S.idx>=tasks.length)goTo(0); start() } };
+$("skip").onclick=()=>{const was=S.running;goTo(S.idx+1);if(was)start()};
+$("prev").onclick=()=>{const was=S.running;goTo(S.idx-1);if(was)start()};
+$("reset").onclick=()=>goTo(0);
+document.addEventListener("keydown",e=>{ if(e.target.tagName==="INPUT")return; if(e.code==="Space"){e.preventDefault();$("start").click()} });
+
+/* ============ EDITOR ============ */
+function sync(){store[current]=JSON.parse(JSON.stringify(tasks));persist()}
+function renderRoutines(){
+  const el=$("routines");el.innerHTML="";
+  Object.keys(store).forEach(k=>{
+    const b=document.createElement("button");b.className="chip"+(k===current?" on":"");b.textContent=k;
+    b.onclick=()=>{current=k;tasks=JSON.parse(JSON.stringify(store[k]));persist();pause();goTo(0);renderRoutines()};
+    el.appendChild(b);
+  });
+  if(Object.keys(store).length>1){
+    const d=document.createElement("button");d.className="chip";d.textContent="🗑️";d.title="Borrar esta rutina";
+    d.onclick=()=>{if(!confirm(`¿Borrar la rutina "${current}"?`))return;delete store[current];current=Object.keys(store)[0];
+      tasks=JSON.parse(JSON.stringify(store[current]));persist();goTo(0);renderRoutines()};
+    el.appendChild(d);
+  }
+}
+function renderTasks(){
+  const ul=$("tasks");ul.innerHTML="";
+  tasks.forEach((t,i)=>{
+    const li=document.createElement("li");
+    li.className="task"+(i===S.idx&&S.idx<tasks.length?" cur":"")+(i<S.idx?" done":"");
+    li.innerHTML=`<button class="emo" title="Ir a esta tarea">${i<S.idx?"✅":t.e}</button>
+      <span class="nm"></span><span class="dur">${fmt(t.s)}</span>
+      <span class="acts"><button class="mini ghost" data-a="up">⬆</button><button class="mini ghost" data-a="dn">⬇</button><button class="mini stop" data-a="rm">✖</button></span>`;
+    li.querySelector(".nm").textContent=t.n;
+    li.querySelector(".emo").onclick=()=>goTo(i);
+    li.querySelector(".dur").onclick=()=>{ // editar tiempo rápido
+      const v=prompt("Tiempo en minutos (ej. 2.5 = 2 min 30 s):",(t.s/60).toString());
+      if(v===null)return;const n=parseFloat(v.replace(",","."));if(!(n>0))return;
+      t.s=Math.round(n*60);sync();if(i===S.idx&&!S.running)loadTask(i);else renderTasks()};
+    li.querySelector('[data-a=up]').onclick=()=>move(i,-1);
+    li.querySelector('[data-a=dn]').onclick=()=>move(i,1);
+    li.querySelector('[data-a=rm]').onclick=()=>{tasks.splice(i,1);sync();if(S.idx>=tasks.length)S.idx=Math.max(0,tasks.length-1);goTo(S.idx)};
+    ul.appendChild(li);
+  });
+  const tot=tasks.reduce((a,t)=>a+t.s,0);
+  $("total").textContent=tasks.length?`${tasks.length} tareas · ${fmt(tot)} en total`:"Todavía no hay tareas 🌱";
+  const cur=ul.querySelector(".cur");if(cur)cur.scrollIntoView({block:"nearest",behavior:"smooth"});
+}
+function move(i,d){const j=i+d;if(j<0||j>=tasks.length)return;[tasks[i],tasks[j]]=[tasks[j],tasks[i]];sync();
+  if(S.idx===i)S.idx=j;else if(S.idx===j)S.idx=i;renderTasks()}
+function renderEmojis(){
+  const el=$("emoPick");el.innerHTML="";
+  EMOJIS.forEach(e=>{const b=document.createElement("button");b.textContent=e;b.className=e===pickedEmoji?"sel":"";
+    b.onclick=()=>{pickedEmoji=e;renderEmojis()};el.appendChild(b)});
+}
+function addTask(){
+  const n=$("newName").value.trim();
+  const s=(+$("newMin").value||0)*60+(+$("newSec").value||0);
+  if(!n){toast("Ponle un nombre ✏️");$("newName").focus();return}
+  if(s<=0){toast("¡Pon un tiempo! ⏱️");return}
+  tasks.push({e:pickedEmoji,n,s});sync();$("newName").value="";
+  if(S.idx>=tasks.length-1&&!S.running&&tasks.length===1)loadTask(0);else renderTasks();
+}
+$("addBtn").onclick=addTask;
+$("newName").addEventListener("keydown",e=>{if(e.key==="Enter")addTask()});
+$("saveR").onclick=()=>{
+  const n=prompt("Nombre de la rutina nueva (con un emoji queda genial):","⭐ Mi rutina");
+  if(!n)return;store[n]=JSON.parse(JSON.stringify(tasks));current=n;persist();renderRoutines();toast("¡Rutina guardada! 💾");
+};
+
+/* ============ ARRANQUE ============ */
+renderRoutines();renderEmojis();loadTask(0);
+</script>
+</body>
+</html>

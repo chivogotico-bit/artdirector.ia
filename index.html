@@ -153,6 +153,7 @@
   body.running #done{display:inline-block;animation:pulse .9s infinite}
   select{font:inherit;font-weight:800;border:3px solid #ddd6ff;border-radius:14px;padding:6px 8px;color:var(--ink);background:#fff}
   .awake{font-size:14px;font-weight:800;color:#6a5fa8;min-height:18px;text-align:center}
+  .nm{cursor:pointer}
 </style>
 </head>
 <body>
@@ -185,16 +186,14 @@
       </div>
     </div>
     <div class="controls">
-      <button class="ghost" id="prev" title="Anterior">⏮️</button>
+      <button class="ghost" id="rand" title="Elegir una actividad al azar">🎲 Al azar</button>
       <button class="go" id="start">▶ ¡Vamos!</button>
       <button id="done">✅ ¡Terminé!</button>
-      <button class="ghost" id="skip" title="Saltar">⏭️</button>
       <button class="alt" id="reset">🔄 Reiniciar</button>
     </div>
     <div class="shelf" id="shelf"></div>
     <div class="opts">
       <label><input type="checkbox" id="sound" checked> 🔊 Tic‑toc</label>
-      <label><input type="checkbox" id="auto" checked> ➡️ Pasar sola a la siguiente</label>
       <label>🎵 Sonido <select id="tickStyle">
         <option value="classic">Clásico ⏱️</option><option value="wood">Madera 🪵</option><option value="drops">Gotas 💧</option>
         <option value="bubble">Burbujas 🫧</option><option value="robot">Robot 🤖</option><option value="drum">Tambor 🥁</option><option value="heart">Latido ❤️</option>
@@ -368,18 +367,35 @@ function setStage(rem){
   const m=$("mascot");m.classList.remove("tick","fast","turbo");
   if(S.running)m.classList.add(rem<=3?"turbo":rem<=10?"fast":"tick");
 }
+const pending=()=>tasks.map((_,i)=>i).filter(i=>S.prizes[i]===undefined);
+function randomPending(except){const p=pending(),q=p.filter(i=>i!==except),a=q.length?q:p;return a.length?a[Math.floor(Math.random()*a.length)]:-1}
+const inProgress=()=>S.idx>=0&&!S.running&&S.remainMs>0&&S.remainMs<S.total;
+// i = actividad elegida; i<0 = ninguna elegida todavía (o rutina terminada)
 function loadTask(i){
-  S.idx=i;const t=tasks[i];
+  const t=tasks[i];
+  S.idx=t?i:-1;
+  const complete=!t&&tasks.length>0&&pending().length===0;
   S.total=t?t.s*1000:0;S.remainMs=S.total;
-  S.mascot=i%MASCOTS.length;
-  $("mascot").textContent=t?t.e:"⏰";
-  $("now").textContent=t?`${t.e} ${t.n}`:"Añade tareas para empezar 👉";
+  document.body.classList.toggle("done",complete);
+  if(t){$("mascot").textContent=t.e;$("now").textContent=`${t.e} ${t.n}`}
+  else if(!tasks.length){$("mascot").textContent="⏰";$("now").textContent="Añade tareas para empezar 👉"}
+  else if(complete){const got=S.prizes.filter(Boolean).length;
+    $("mascot").textContent=got===tasks.length?"🎉":"🏁";$("now").textContent=`🏁 ¡Rutina terminada, Saúl! ⭐ ${got} de ${tasks.length} premios`}
+  else{$("mascot").textContent="🎲";$("now").textContent="👉 ¡Elige una actividad o toca 🎲!"}
+  if(!S.running){const b=$("start");b.classList.remove("stop");b.textContent=t?"▶ ¡Vamos!":complete?"▶ Otra vez":"🎲 ¡Sorpréndeme!"}
   draw();renderTasks();
+}
+function resetRoutine(){pause();S.prizes=[];renderShelf();document.body.classList.remove("danger","warn","done");loadTask(-1)}
+function pickTask(i){ // elegir actividad: libre, en cualquier orden (también con el bloqueo puesto)
+  if(S.running){toast("¡Primero termina esta actividad! 💪");return}
+  if(S.prizes[i]!==undefined){toast("Esa ya la hiciste ✅");return}
+  if(inProgress()&&isLocked()&&i!==S.idx){toast("¡Primero termina esta actividad! 💪");return}
+  pause();document.body.classList.remove("danger","warn");loadTask(i);
 }
 function draw(){
   const rem=S.remainMs/1000;
-  $("time").textContent=fmt(rem);
-  const frac=S.total?S.remainMs/S.total:0;
+  $("time").textContent=S.idx<0?"--:--":fmt(rem);
+  const frac=S.idx<0?1:S.total?S.remainMs/S.total:0;
   $("prog").style.strokeDashoffset=C*(1-frac);
   document.title=S.running?`${fmt(rem)} · Tic‑Toc`:"Tic‑Toc ⏱️";
 }
@@ -389,12 +405,17 @@ function keepAwake(on){
     if(!nosleep&&typeof NoSleep!=="undefined")nosleep=new NoSleep();
     if(!nosleep)return;
     if(on&&!awake){awake=true;Promise.resolve(nosleep.enable()).then(()=>{if(awake)$("awakeNote").textContent="☀️ Pantalla encendida mientras corre"}).catch(()=>{awake=false;$("awakeNote").textContent="⚠️ No pude mantener la pantalla encendida. Papás: Ajustes → Pantalla y brillo → Bloqueo automático → Nunca"})}
-    else if(!on&&awake){awake=false;nosleep.disable();$("awakeNote").textContent=""}
+    else if(!on){if(awake)nosleep.disable();awake=false;$("awakeNote").textContent=""}
   }catch(e){awake=false}
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.running){awake=false;keepAwake(true)}});
 function start(){
   if(!tasks.length){toast("¡Añade una tarea primero! ✏️");return}
+  if(S.idx<0){ // nada elegido: le toca una al azar
+    if(!pending().length)resetRoutine();
+    const r=randomPending();if(r<0)return;
+    loadTask(r);toast(`🎲 Te tocó: ${tasks[r].e} ${tasks[r].n}`);
+  }
   audio();keepAwake(true);
   if(S.remainMs<=0)loadTask(S.idx);
   S.running=true;document.body.classList.add("running");$("start").textContent="⏸ Pausa";$("start").classList.add("stop");
@@ -431,41 +452,32 @@ function frame(now){
 }
 function sadSound(){ if(!$("sound").checked)return; [392,330,262].forEach((f,i)=>blip(f,.3,"triangle",.28,i*.18)) }
 // early=true: Saúl pulsó "¡Terminé!" antes de que se acabara el tiempo → gana premio. Si se agota el tiempo → sin premio.
+// Después NO empieza otra sola: Saúl elige la siguiente actividad (o 🎲).
 function finishTask(early,leftMs){
   const left=early?(leftMs||0):0;
-  S.running=false;cancelAnimationFrame(raf);document.body.classList.remove("running");
-  S.remainMs=left;draw();
+  S.running=false;cancelAnimationFrame(raf);document.body.classList.remove("running");keepAwake(false);
   if(S.confirming){S.confirming=false;gClose()}
   document.body.classList.remove("danger","warn");$("big10").textContent="";
   $("mascot").classList.remove("tick","fast","turbo");
-  const t=tasks[S.idx],last=S.idx>=tasks.length-1;
-  $("start").classList.remove("stop");
+  const t=tasks[S.idx];
+  S.prizes[S.idx]=early?prizeFor(t):false;
+  const all=pending().length===0;
+  renderShelf();
   if(early){
-    const pz=prizeFor(t);S.prizes[S.idx]=pz;renderShelf();
-    showPrize(pz,`${t.n} ✔️ ¡Con ${fmt(left/1000)} de sobra! ⚡`);
-    confetti(last?320:120);
-    if(last)fanfare();else ding();
+    showPrize(S.prizes[S.idx],`${t.n} ✔️ ¡Con ${fmt(left/1000)} de sobra! ⚡`);
+    confetti(all?320:120);
+    if(all)fanfare();else ding();
     toast(`¡Hecho a tiempo! ${t.e} ✅`);
   }else{
-    S.prizes[S.idx]=false;renderShelf();sadSound();
-    toast("⏰ ¡Se acabó el tiempo! Esta vez sin premio");
+    sadSound();toast("⏰ ¡Se acabó el tiempo! Esta vez sin premio");
   }
-  const got=S.prizes.filter(Boolean).length;
-  if(last){
-    keepAwake(false);document.body.classList.add("done");
-    $("now").textContent=`🏁 ¡Rutina terminada, Saúl! ⭐ ${got} de ${tasks.length} premios`;
-    $("mascot").textContent=got===tasks.length?"🎉":"🏁";
-    $("start").textContent="▶ Otra vez";S.idx=tasks.length;renderTasks();return}
-  renderTasks();
-  const wait=early?2600:1800;
-  if($("auto").checked){setTimeout(()=>{document.body.classList.remove("done");loadTask(S.idx+1);start()},wait)}
-  else{setTimeout(()=>{loadTask(S.idx+1);$("start").textContent="▶ ¡Vamos!"},wait)}
+  loadTask(-1);
 }
 $("done").onclick=()=>{ // funciona SIEMPRE, también con el bloqueo puesto
   if(!S.running||S.confirming)return;
   const left=Math.max(0,S.endAt-performance.now());
   if(left<=0){finishTask(false);return}
-  // 1) el cronómetro se DETIENE ya, mientras se confirma
+  // el cronómetro se DETIENE ya, mientras se confirma
   S.running=false;cancelAnimationFrame(raf);S.remainMs=left;draw();setStage(99);
   document.body.classList.remove("danger","warn","running");$("big10").textContent="";
   S.confirming=true;
@@ -473,15 +485,13 @@ $("done").onclick=()=>{ // funciona SIEMPRE, también con el bloqueo puesto
     {t:"No, sigo",cls:"ghost",fn:()=>{S.confirming=false;gClose();S.remainMs=left;start()}},
     {t:"¡Sí, terminé!",cls:"go",fn:()=>{S.confirming=false;gClose();finishTask(true,left)}}]});
 };
-function goTo(i){
-  pause();if(i<=0){S.prizes=[];renderShelf()}document.body.classList.remove("danger","warn","done");
-  loadTask(Math.min(Math.max(i,0),Math.max(tasks.length-1,0)));
-  $("start").textContent="▶ ¡Vamos!";$("start").classList.remove("stop");
-}
-$("start").onclick=()=>{ if(S.running)pause(); else{ if(S.idx>=tasks.length)goTo(0); start() } };
-$("skip").onclick=()=>{const was=S.running;goTo(S.idx+1);if(was)start()};
-$("prev").onclick=()=>{const was=S.running;goTo(S.idx-1);if(was)start()};
-$("reset").onclick=()=>goTo(0);
+$("start").onclick=()=>{ if(S.running)pause(); else start() };
+$("rand").onclick=()=>{
+  if(S.running||(inProgress()&&isLocked())){toast("¡Primero termina esta actividad! 💪");return}
+  const r=randomPending(S.idx);if(r<0){toast("¡Ya hiciste todas! 🎉");return}
+  pause();document.body.classList.remove("danger","warn");loadTask(r);toast(`🎲 Te tocó: ${tasks[r].e} ${tasks[r].n}`);
+};
+$("reset").onclick=resetRoutine;
 $("tickStyle").value=tickStyle;
 $("tickStyle").onchange=e=>{tickStyle=e.target.value;try{localStorage.setItem("saul-tick",tickStyle)}catch(_){}previewTick()};
 document.addEventListener("keydown",e=>{ if(e.target.tagName==="INPUT")return; if(e.code==="Space"){e.preventDefault();$("start").click()} });
@@ -492,13 +502,13 @@ function renderRoutines(){
   const el=$("routines");el.innerHTML="";
   Object.keys(store).forEach(k=>{
     const b=document.createElement("button");b.className="chip"+(k===current?" on":"");b.textContent=k;
-    b.onclick=()=>{current=k;tasks=JSON.parse(JSON.stringify(store[k]));persist();pause();goTo(0);renderRoutines()};
+    b.onclick=()=>{current=k;tasks=JSON.parse(JSON.stringify(store[k]));persist();resetRoutine();renderRoutines()};
     el.appendChild(b);
   });
   if(Object.keys(store).length>1){
     const d=document.createElement("button");d.className="chip";d.textContent="🗑️";d.title="Borrar esta rutina";
     d.onclick=()=>ask(`¿Borrar la rutina "${current}"?`,null,()=>{delete store[current];current=Object.keys(store)[0];
-      tasks=JSON.parse(JSON.stringify(store[current]));persist();goTo(0);renderRoutines()});
+      tasks=JSON.parse(JSON.stringify(store[current]));persist();resetRoutine();renderRoutines()});
     el.appendChild(d);
   }
 }
@@ -506,12 +516,12 @@ function renderTasks(){
   const ul=$("tasks");ul.innerHTML="";
   tasks.forEach((t,i)=>{
     const li=document.createElement("li");
-    li.className="task"+(i===S.idx&&S.idx<tasks.length?" cur":"")+(i<S.idx?" done":"");
-    li.innerHTML=`<button class="emo" title="Ir a esta tarea">${i<S.idx?(S.prizes[i]?S.prizes[i][0]:(S.prizes[i]===false?"⏰":"✅")):t.e}</button>
+    li.className="task"+(i===S.idx?" cur":"")+(S.prizes[i]!==undefined?" done":"");
+    li.innerHTML=`<button class="emo" title="Elegir esta actividad">${S.prizes[i]?S.prizes[i][0]:S.prizes[i]===false?"⏰":t.e}</button>
       <span class="nm"></span><button class="prz" title="Elegir premio">${t.p?t.p[0]:"🎲"}</button><span class="dur">${fmt(t.s)}</span>
       <span class="acts"><button class="mini ghost" data-a="up">⬆</button><button class="mini ghost" data-a="dn">⬇</button><button class="mini stop" data-a="rm">✖</button></span>`;
     li.querySelector(".nm").textContent=t.n;
-    li.querySelector(".emo").onclick=()=>goTo(i);
+    li.querySelector(".emo").onclick=li.querySelector(".nm").onclick=()=>pickTask(i);
     li.querySelector(".prz").onclick=()=>pickPrize(t.p,v=>{if(v)t.p=v;else delete t.p;sync();renderTasks()});
     li.querySelector(".dur").onclick=()=>{ // editar tiempo rápido
       ask("Tiempo en minutos (ej. 2.5 = 2 min 30 s):",(t.s/60).toString(),v=>{
@@ -519,14 +529,18 @@ function renderTasks(){
         t.s=Math.round(n*60);sync();if(i===S.idx&&!S.running)loadTask(i);else renderTasks()})};
     li.querySelector('[data-a=up]').onclick=()=>move(i,-1);
     li.querySelector('[data-a=dn]').onclick=()=>move(i,1);
-    li.querySelector('[data-a=rm]').onclick=()=>{tasks.splice(i,1);sync();if(S.idx>=tasks.length)S.idx=Math.max(0,tasks.length-1);goTo(S.idx)};
+    li.querySelector('[data-a=rm]').onclick=()=>{
+      if(i===S.idx)pause();
+      tasks.splice(i,1);S.prizes.splice(i,1);sync();
+      if(i===S.idx)S.idx=-1;else if(S.idx>i)S.idx--;
+      if(S.running)renderTasks();else loadTask(S.idx)};
     ul.appendChild(li);
   });
   const tot=tasks.reduce((a,t)=>a+t.s,0);
   $("total").textContent=tasks.length?`${tasks.length} tareas · ${fmt(tot)} en total`:"Todavía no hay tareas 🌱";
   const cur=ul.querySelector(".cur");if(cur)cur.scrollIntoView({block:"nearest",behavior:"smooth"});
 }
-function move(i,d){const j=i+d;if(j<0||j>=tasks.length)return;[tasks[i],tasks[j]]=[tasks[j],tasks[i]];sync();
+function move(i,d){const j=i+d;if(j<0||j>=tasks.length)return;[tasks[i],tasks[j]]=[tasks[j],tasks[i]];[S.prizes[i],S.prizes[j]]=[S.prizes[j],S.prizes[i]];sync();
   if(S.idx===i)S.idx=j;else if(S.idx===j)S.idx=i;renderTasks()}
 function renderEmojis(){
   const el=$("emoPick");el.innerHTML="";
@@ -540,7 +554,7 @@ function addTask(){
   if(s<=0){toast("¡Pon un tiempo! ⏱️");return}
   const nt={e:pickedEmoji,n,s};if(pickedPrize)nt.p=pickedPrize;
   tasks.push(nt);sync();$("newName").value="";pickedPrize=null;$("newPrize").textContent="🎁 🎲";
-  if(S.idx>=tasks.length-1&&!S.running&&tasks.length===1)loadTask(0);else renderTasks();
+  if(S.running)renderTasks();else loadTask(S.idx);
 }
 $("addBtn").onclick=addTask;
 $("newPrize").onclick=()=>pickPrize(pickedPrize,v=>{pickedPrize=v;$("newPrize").textContent="🎁 "+(v?v[0]:"🎲")});
@@ -629,15 +643,16 @@ $("noLockBtn").onclick=()=>gView("¿Quitar el bloqueo?<div class='sub'>Saúl pod
 function isBlocked(t){
   if(!isLocked()||!(t instanceof Element))return false;
   if(t.closest("#gate,#modal,#pick,#lockbar"))return false;
+  if(t.closest("#rand,.emo,.nm"))return false;   // elegir actividad es libre
   if(t.closest("#start"))return S.running;
-  return !!t.closest("#prev,#skip,#reset,.opts,.routines,.tasks,.add");
+  return !!t.closest("#reset,.opts,.routines,.tasks,.add");
 }
 document.addEventListener("click",e=>{if(isBlocked(e.target)){e.preventDefault();e.stopPropagation();askWho()}},true);
 document.addEventListener("focusin",e=>{if(isBlocked(e.target)){e.target.blur();askWho()}},true);
 updateLockUI();
 
 /* ============ ARRANQUE ============ */
-renderRoutines();renderEmojis();loadTask(0);
+renderRoutines();renderEmojis();loadTask(-1);
 </script>
 </body>
 </html>
